@@ -1,0 +1,254 @@
+import {
+	Box,
+	Checkbox,
+	CheckboxGroup,
+	FormControl,
+	FormErrorMessage,
+	FormLabel,
+	Heading,
+	Input,
+	Stack,
+	Text,
+	Textarea,
+	VStack,
+} from '@chakra-ui/react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useAtom } from 'jotai';
+import * as React from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import * as z from 'zod';
+
+import IdentifikasiMonitoringFooter from '@/components/safeguard/identifikasi-monitoring/FormFooter';
+
+import {
+	progressBarIdentifikasi,
+	stepBarIdentifikasi,
+} from '@/store/safeguard/identifikasiMonitoring';
+
+import { usePostIdentifikasiMonitoring } from '@/http/identifikasi-monitoring/hooks/usePostIdentifikasiMonitoring';
+import { convertCheckboxMitigasi } from '@/util/convertCheckbox';
+
+import {
+	IdentifikasiMonitoring,
+	IdentifikasiMonitoringItem,
+	ReferensiResiko,
+} from '@/types/safeguard/identifikasi-monitoring/identifikasiMonitoring';
+export interface SosialForm1Props {
+	refRisiko?: ReferensiResiko;
+	identifikasiData?: IdentifikasiMonitoring;
+}
+
+const schema = z
+	.object({
+		kode_risiko: z.string(),
+		status_risiko: z.string(),
+		item_risiko_k4: z.array(z.any()),
+		item_mitigasi_k4: z
+			.array(z.string())
+			.min(1, { message: 'Mitigasi dan monitoring wajib diisi' }),
+		item_mitigasi_k4_lainnya: z.string().optional(),
+		hasil_monitoring: z
+			.string()
+			.min(1, { message: 'Hasil monitoring wajib diisi' }),
+	})
+	.refine(
+		(input) =>
+			!(
+				input.item_mitigasi_k4?.includes('mitigasi_27') &&
+				!input.item_mitigasi_k4_lainnya
+			),
+		{
+			message: 'Mitigasi dan monitoring lainnya wajib diisi',
+			path: ['item_mitigasi_k4'],
+		}
+	);
+
+type SosialForm1Type = z.infer<typeof schema>;
+
+const useDefaultValues = (
+	identifikasiData?: IdentifikasiMonitoring,
+	kodeRisiko?: string
+) => {
+	const identifikasiItem = identifikasiData?.item_identifikasi?.find(
+		(obj) => obj.kode_risiko === 'risiko_6'
+	) as IdentifikasiMonitoringItem;
+	return {
+		item_risiko_k4: [],
+		item_mitigasi_k4:
+			identifikasiItem?.item_mitigasi_k4.map(
+				(item) => item?.kode_item_mitigasi
+			) ?? [],
+		hasil_monitoring: identifikasiItem?.hasil_monitoring ?? '',
+		item_mitigasi_k4_lainnya:
+			identifikasiItem?.item_mitigasi_k4?.find(
+				(item) => item.kode_item_mitigasi === 'mitigasi_27'
+			)?.additional_info ?? '',
+		kode_risiko: kodeRisiko ?? '',
+		status_risiko: 'ya',
+	};
+};
+
+/**
+ * Component - konflik sosial form
+ * @date 14/06/2023 - 05:26:54
+ *
+ * @param {{ refRisiko: any; identifikasiData: any; }} {
+	refRisiko,
+	identifikasiData,
+}
+ * @returns {*}
+ */
+const SosialForm1: React.FC<SosialForm1Props> = ({
+	refRisiko,
+	identifikasiData,
+}) => {
+	const [step, setStep] = useAtom(stepBarIdentifikasi);
+	const [progress, setProgress] = useAtom(progressBarIdentifikasi);
+
+	const { mutate: postIdentifikasi, isLoading } =
+		usePostIdentifikasiMonitoring();
+
+	const {
+		handleSubmit,
+		control,
+		watch,
+		register,
+		setValue,
+		trigger,
+		formState: { errors },
+	} = useForm<SosialForm1Type>({
+		resolver: zodResolver(schema),
+		defaultValues: useDefaultValues(identifikasiData, refRisiko?.kode),
+	});
+
+	const itemMitigasi = watch('item_mitigasi_k4');
+
+	const handleMitigasiPekerjaanLainnyaChange = (
+		event: React.ChangeEvent<HTMLInputElement>
+	) => {
+		const kode_item_risiko = event.target.value;
+		setValue('item_mitigasi_k4_lainnya', kode_item_risiko);
+		trigger('item_mitigasi_k4').catch((error) => {
+			console.error('trigger error', error);
+		});
+	};
+
+	const formSubmit = handleSubmit((data) => {
+		const dataToSend = {
+			...data,
+			item_mitigasi_k4: convertCheckboxMitigasi(
+				data.item_mitigasi_k4,
+				refRisiko?.item_mitigasi,
+				data.item_mitigasi_k4_lainnya,
+				'mitigasi_27'
+			),
+		};
+
+		delete dataToSend.item_mitigasi_k4_lainnya;
+		return postIdentifikasi(
+			{ data: dataToSend },
+			{
+				onSuccess: () => {
+					setStep(step + 1);
+					setProgress(progress + 12.5);
+				},
+			}
+		);
+	});
+
+	return (
+		<Box>
+			<Heading
+				bg="gray.100"
+				fontWeight={600}
+				fontSize="sm"
+				p={{ base: 2, md: 3 }}
+				my={4}
+			>
+				A. Kesehatan, Keselamatan Kerja dan Lingkungan (K3L)
+			</Heading>
+			<form onSubmit={formSubmit}>
+				<VStack my={4} spacing={4} w="full">
+					<Text alignSelf="flex-start" fontSize="13px" fontWeight={500}>
+						{refRisiko?.deskripsi}
+					</Text>
+					<FormControl isInvalid={Boolean(errors.item_mitigasi_k4)}>
+						<FormLabel
+							htmlFor="item_mitigasi_k4"
+							fontSize="13px"
+							fontWeight={500}
+						>
+							Rencana Mitigasi dan Monitoring
+						</FormLabel>
+						<Controller
+							name="item_mitigasi_k4"
+							control={control}
+							render={({ field }) => (
+								<>
+									<CheckboxGroup value={field.value} onChange={field.onChange}>
+										<Stack direction="column" spacing={1}>
+											{refRisiko?.item_mitigasi?.map((mitigasiItem, index) => {
+												return (
+													<Checkbox
+														key={index}
+														w="-webkit-fit-content"
+														size="sm"
+														colorScheme="green"
+														value={mitigasiItem.kode}
+													>
+														{mitigasiItem.deskripsi || 'Lainnya'}
+													</Checkbox>
+												);
+											})}
+										</Stack>
+									</CheckboxGroup>
+									{itemMitigasi?.includes('mitigasi_27') && (
+										<Input
+											type="text"
+											_focusVisible={{
+												outline: 'none',
+											}}
+											size="sm"
+											{...register('item_mitigasi_k4_lainnya')}
+											onChange={handleMitigasiPekerjaanLainnyaChange}
+											autoComplete="off"
+											fontSize="sm"
+											placeholder="lainnya"
+										/>
+									)}
+								</>
+							)}
+						/>
+						<FormErrorMessage>
+							{errors?.item_mitigasi_k4?.message}
+						</FormErrorMessage>
+					</FormControl>
+					<FormControl isInvalid={!!errors.hasil_monitoring}>
+						<FormLabel
+							htmlFor="hasil_monitoring"
+							fontSize="13px"
+							fontWeight={500}
+							mb={2}
+						>
+							Hasil Monitoring
+						</FormLabel>
+						<Textarea
+							id="alamat"
+							fontSize="13px"
+							placeholder="Masukan hasil monitoring"
+							bg="white"
+							{...register('hasil_monitoring')}
+						/>
+
+						<FormErrorMessage>
+							{errors?.hasil_monitoring?.message}
+						</FormErrorMessage>
+					</FormControl>
+				</VStack>
+				<IdentifikasiMonitoringFooter isLoading={isLoading} />
+			</form>
+		</Box>
+	);
+};
+
+export default SosialForm1;

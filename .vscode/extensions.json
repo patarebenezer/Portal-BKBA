@@ -1,0 +1,23 @@
+{
+	"recommendations": [
+		"bradlc.vscode-tailwindcss",
+		"esbenp.prettier-vscode",
+		"dbaeumer.vscode-eslint",
+		"aaron-bond.better-comments",
+		"mikestead.dotenv",
+		"rangav.vscode-thunder-client",
+		"oouo-diogo-perdigao.docthis",
+		"ms-vsliveshare.vsliveshare",
+		"vivaxy.vscode-conventional-commits",
+		"quicktype.quicktype",
+		"42crunch.vscode-openapi",
+		"formulahendry.auto-rename-tag",
+		"eamodio.gitlens",
+		"christian-kohler.path-intellisense",
+		"foxundermoon.shell-format",
+		"jock.svg",
+		"redhat.vscode-yaml",
+		"dotjoshjohnson.xml",
+		"crystal-spider.jsdoc-generator"
+	]
+}
